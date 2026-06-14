@@ -1,0 +1,26 @@
+{
+  "poll_seconds": 600,
+  "reviewer_model": "claude-opus-4-8",
+  "reviewer_permission_mode": "bypassPermissions",
+  "projects": [
+    {
+      "name": "example-project",
+      "repo_url": "https://github.com/you/your-public-repo.git",
+      "branch": "main",
+      "rounds_glob": "research/review-bundle/*",
+      "brief_path": "/absolute/path/outside/the/clone/standing-brief.md",
+      "review_out_dir": "research/mr-review-history",
+      "auto_push_review": false
+    },
+    {
+      "name": "example-with-context",
+      "repo_url": "/absolute/path/to/a/local/repo",
+      "branch": "main",
+      "rounds_glob": "research/review-bundle/*",
+      "brief_path": "/absolute/path/outside/the/clone/standing-brief.md",
+      "review_out_dir": "research/mr-review-history",
+      "auto_push_review": false,
+      "context_repos": ["example-project"]
+    }
+  ]
+}

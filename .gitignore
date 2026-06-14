@@ -1,0 +1,14 @@
+# isolated public-repo clones the reviewer reads (re-created on demand)
+/clones/
+# which (project, round) pairs have been dispatched
+/state.json
+# captured reviewer stdout/stderr
+/logs/
+# the runtime review-request queue (drops + processed/done); the feature is documented in README
+/requests/
+# python bytecode cache
+__pycache__/
+*.pyc
+
+# your real config (copy from projects.example.json; keep your paths private)
+/projects.json
