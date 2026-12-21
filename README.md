@@ -1,127 +1,108 @@
-# review-scheduler — a project-agnostic cold-review dispatcher
+# review-scheduler
 
-A standalone scheduler that watches registered repos for **newly-published review rounds** and, for each
-one, dispatches a **fresh cold reviewer agent** that re-derives the round from raw evidence and writes its
-review back into the repo's history. It knows nothing about the projects it serves — only the registry.
+A reviewer can agree with a project’s story without checking the evidence. This scheduler
+gives Claude Code a read-only copy of a published Git revision and a review method.
+The author’s checkout, other home directories and unpublished notes stay outside the
+reviewer’s filesystem. Fresh sessions reduce anchoring. They cannot guarantee independent judgment.
 
-It exists to turn the cold-read from a discipline you must remember into a **property of the filesystem**.
+The host follows published review rounds and writes reports. A successful process alone
+doesn’t count as delivery. Scheduler checks the result envelope, session identity and
+nonblank answer before creating a new file. That proves delivery. Checking the review’s
+conclusions still takes evidence. [hekswerk-assured](https://github.com/libardo667/hekswerk-assured)
+adds a separate measurement step to interactive coding sessions.
 
-## The loop
+## Try it without an account
 
-```
-registered repo's research/review-bundle/<new round> appears
-        │  (git fetch into an isolated clone)
-        ▼
-scheduler detects a round not in state.json
-        │  builds a cold-reviewer prompt + injects the project's standing brief as the system prompt
-        ▼
-claude -p  (fresh, headless, scoped to the clone only)
-        │  reviewer re-derives from research/runs/, runs the recompute scripts, writes its review
-        ▼
-research/mr-review-history/<date>-mr-review-feedback-N.md     (optionally committed + pushed)
-```
-
-## The marination boundary (the whole point — enforced by flags, not discipline)
-
-A reviewer that reads the project's own story of itself becomes a loyalist, not a skeptic. This dispatcher
-makes that structurally impossible:
-
-- **Working dir = an isolated clone of the PUBLIC repo only.** `cwd` + `--add-dir` scope every tool the
-  reviewer can run to that clone. The project's marinated cognition tree (interpretations, memory) lives
-  in a *different* repo the reviewer's process is never granted.
-- **The standing brief is injected as a system prompt** (`--append-system-prompt-file`), read by the
-  *scheduler* from outside the clone. The reviewer gets the method as text; it gets no filesystem path to
-  the tree that method lives in.
-- **Cold per round.** Every dispatch is a fresh `claude -p` — never a resumed session — so no loyalty
-  accumulates across rounds.
-
-The scheduler is project-agnostic by construction: onboarding a project is one entry in `projects.json`.
-
-## Continuity — a fresh stranger, or the same skeptic amending its standing read
-
-A cold read is sometimes the asset and sometimes the hindrance. A brand-new reviewer each round can't
-say *"this contradicts what I concluded last round"* — it has no last round. So every dispatch is now
-stamped with a `--session-id` recorded in `state.json`, which makes a round's reviewer **resumable**.
-You choose per review:
-
-- **`fresh`** (default) — a new `claude -p`, no memory of prior rounds. Maximal adversarial naivety;
-  no loyalty accumulates. This is the auto-detected-round behavior, unchanged.
-- **`resume`** — reopen a *particular round's* reviewer session (`claude -p --resume <session-id>`) so
-  **that same skeptic files an amendment to its standing cold read** — the delta since its last
-  review, not a fresh re-derivation.
-
-Both stay cold against the project: a resumed reviewer remembers only **its own** prior cold reads,
-never the marinated cognition tree (still off its filesystem; the brief is injected only on a fresh
-start, and already lives in the resumed session). Only dispatches made *after* session-id capture are
-resumable (older rounds in `state.json` have no session yet).
-
-### Putting a request down (`requests/`)
-
-Drop a JSON file in `requests/` (the queue is gitignored — runtime, not source):
-
-```jsonc
-// requests/amend-post-maturation.json
-{
-  "project":     "worldweaver",
-  "continuity":  "resume",                                  // or "fresh"
-  "resume_of":   "2026-06-09-pen-vs-substrate-post-maturation",  // round/request whose reviewer to reopen
-  "target":      "research/runs/2026-06-09-pen-vs-substrate-grow/",
-  "note":        "Gates A–D closed since your last read; amend your standing position.",
-  "model":       "claude-haiku-4-5-20251001"               // optional per-request model override
-}
-```
-For a **`fresh`** request, omit `resume_of`; give either `round` (a specific bundle round) or a
-free-form `target` + `note`. Then:
+Use Python 3.11+ and Git. The second command also requires Linux, Bubblewrap with
+`--disable-userns` support and permission to create user namespaces.
 
 ```bash
-python3 scheduler.py --requests --dry-run   # show the exact fresh/resume command, no spend
-python3 scheduler.py --requests             # process: dispatch fresh, or resume + amend
+python3 -m unittest discover -v
+TEST_BWRAP=1 python3 -m unittest -v test_isolation
 ```
 
-Processed requests move to `requests/done/`; the dispatch (incl. its `session_id`, `mode`,
-`amends`, `console_released`, exit code) is recorded in `state.json` under
-`<project>::request::<id>`. Amendments write to `…-mr-review-amendment-of-<resume_of>-<k>.md`.
+The native probe launches a stand-in through the production container path. It checks
+that a committed file is visible, a dirty edit and host-only file are hidden, writes
+to the snapshot fail, and a fresh session cannot see an earlier session’s marker.
+The tests use disposable local repositories without contacting a model or remote.
 
-## Use
+## What the boundary covers
+
+| Resource | Reviewer access |
+| --- | --- |
+| Published revision | Committed Git blobs mounted read-only at `/review`. No `.git`, untracked files or local edits |
+| Standing brief | Its contents, via one read-only file |
+| Additional evidence | Only explicitly registered `context_repos`, as separate read-only snapshots. Queue requests cannot add host paths |
+| Session state | A dedicated writable home per UUID. Resuming reuses that session’s state |
+| Runtime | Standalone Claude executable, system binaries, libraries, shared runtime data, certificate and resolver files, private temporary space and process namespace |
+| Network and credentials | Host network access and a single selected provider credential. No inherited shell environment or host credential directory |
+| Report and Git | Host-owned operations. Automatic publication is opt-in and limited to automatic rounds |
+
+[Bubblewrap](https://github.com/containers/bubblewrap) supplies the filesystem boundary.
+If launch fails there is no fallback to an ordinary host process. The host network
+is shared, including access to local network services. The provider receives review
+inputs. Use a trusted CLI and trusted host, registry, queue and repositories. This
+design provides neither network isolation nor a general defense against hostile code.
+
+The [Claude invocation](https://code.claude.com/docs/en/cli-reference) limits built-ins
+to Read, Glob and Grep, excludes MCP tools and uses `dontAsk`. Reviewers can recompute
+from supplied records but cannot run arbitrary project scripts through Bash. Publish
+the raw inputs and record anything that needs a separate executable check. Report
+content is untrusted. Inspect it before using it as evidence.
+
+## Configure
+
+1. Install Bubblewrap and standalone Claude Code on Linux. Supply a short-lived
+   `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` through the process environment.
+   The former takes precedence. Keep credentials out of Git and project files.
+2. Copy `projects.example.json` to `projects.json` and replace the example projects.
+   Use an absolute brief path, a unique project name and a fixed relative directory
+   with a filename pattern such as `research/review-bundle/*`. Git submodules and
+   symlinks outside the snapshot are unsupported. The default model alias is `opus`.
+3. Use a single dispatcher per state directory. Keep `clones/`, `reviewer-sessions/`,
+   `logs/`, `requests/` and `state.json` private. Keep `auto_push_review` false unless
+   you intend to publish model output without inspecting it first.
 
 ```bash
-python3 scheduler.py --seed           # ONE-TIME: baseline — mark all existing rounds handled (no dispatch)
-python3 scheduler.py --dry-run        # detect new rounds, print the exact dispatch — no LLM spend
-python3 scheduler.py --once           # one pass: dispatch any new rounds, then exit
-python3 scheduler.py --watch          # poll forever (poll_seconds), dispatching as rounds appear
+python3 scheduler.py --seed        # record existing rounds, no reviewer
+python3 scheduler.py --dry-run     # preview, may clone or fast-forward
+python3 scheduler.py --once        # process the queue and new rounds
+python3 scheduler.py --watch       # repeat at poll_seconds intervals
 ```
 
-### The "from-now" mechanic (why `--seed` is required first)
+Older configurations must replace `bypassPermissions` with `dontAsk` and run `--seed`
+once. Existing records survive. Repeating seed for the same project, remote, branch
+and pattern leaves newly arrived rounds pending. A queued request cannot enable
+automatic review. Inspect diverged or modified clones before continuing. Use a new
+project name if you change the repository.
 
-A round is dispatched iff it is **not in `state.json`**. The historical backlog is already reviewed, so
-**`--seed` is the baseline**: it records every round currently present as handled, *without* dispatching,
-so the scheduler only ever acts on rounds that appear **after** you start watching. Until you seed, real
-dispatch refuses (it would re-review the backlog).
+## Request a review or amendment
 
-This is deliberately *not* a "pick the latest by name" heuristic: same-day round labels
-(`...-mid-run` vs `...-v5`) don't sort chronologically, and a shallow clone has no commit timestamps. The
-seed baseline is correct regardless of naming, and it naturally handles a burst of several new rounds.
-
-To have the scheduler do a **live review of one specific already-present round** (e.g. the latest, as a
-first real test), remove just that round's key from `state.json` and run `--once`.
-
-State (`state.json`), isolated clones (`clones/`), and captured reviewer logs (`logs/`) are gitignored.
-
-## Registering a project (`projects.json`)
+Save this as `requests/recheck.json` with a registered project name and target.
 
 ```json
 {
-  "name":            "worldweaver",
-  "repo_url":        "https://github.com/libardo667/worldweaver.git",
-  "branch":          "main",
-  "rounds_glob":     "research/review-bundle/*",
-  "brief_path":      "/abs/path/to/<project>/durable/standing-brief.md",
-  "review_out_dir":  "research/mr-review-history",
-  "auto_push_review": false
+  "project": "example-project",
+  "continuity": "fresh",
+  "target": "Recompute the reported success rates from research/runs/."
 }
 ```
 
-- `brief_path` is **absolute and outside the clone** — the method, kept off the reviewer's filesystem.
-- `auto_push_review: false` writes the review into the clone for the operator to inspect + commit. Flip to
-  `true` to close the loop fully (the reviewer's output is its own — publishing it is low-risk — but the
-  default leaves a human gate).
+```bash
+python3 scheduler.py --requests --dry-run
+python3 scheduler.py --requests
+```
+
+To request an amendment, use another filename, set `continuity` to `resume` and
+add `"resume_of": "recheck"`. A resumed reviewer inherits prior session context.
+Only successful deliveries with private reviewer state can be resumed.
+
+The filename stem defaults to the request ID. Keep IDs unique. Each launch reserves
+a job in state before spending. Successful requests move to `requests/done/`, failures
+to `requests/failed/`. Identical redelivery of a completed request is acknowledged
+without another model call. One-shot commands exit nonzero on failures in that pass.
+
+After interruption, inspect the log, state, report and clone before deliberately
+queuing another request with a new ID. Failed publication can leave a local commit.
+Review delivery and publication are recorded separately. Watch mode continues after
+failures but does not redispatch reserved jobs.
