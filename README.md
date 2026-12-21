@@ -54,6 +54,15 @@ from supplied records but cannot run arbitrary project scripts through Bash. Pub
 the raw inputs and record anything that needs a separate executable check. Report
 content is untrusted. Inspect it before using it as evidence.
 
+## How it was built
+
+I’m Levi Banks. I wanted to know what a reviewer could reconstruct from a
+published revision alone. I designed the review process and chose what the
+host must keep out of reach. Claude Code and Codex wrote most of the code.
+Codex worked on the filesystem boundary. The second opinions were in private
+agent sessions. The [isolation tests](test_isolation.py) give you a way to
+challenge that boundary yourself, including an attempt to write to the snapshot.
+
 ## Configure
 
 1. Install Bubblewrap and standalone Claude Code on Linux. Supply a short-lived
