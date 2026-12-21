@@ -1,7 +1,7 @@
 {
   "poll_seconds": 600,
-  "reviewer_model": "claude-opus-4-8",
-  "reviewer_permission_mode": "bypassPermissions",
+  "reviewer_model": "opus",
+  "reviewer_permission_mode": "dontAsk",
   "projects": [
     {
       "name": "example-project",

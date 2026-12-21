@@ -12,3 +12,6 @@ __pycache__/
 
 # your real config (copy from projects.example.json; keep your paths private)
 /projects.json
+
+# Private isolated reviewer homes
+/reviewer-sessions/
