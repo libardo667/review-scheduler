@@ -1,5 +1,9 @@
 # review-scheduler
 
+Run cold reviews of published Git revisions with Claude Code on Linux.<br>
+For maintainers who want a reviewer to work from committed evidence, away from their local drafts.<br>
+Try `python3 -m unittest discover -v` with Python 3.11+ and Git. No provider account is needed.
+
 A reviewer can agree with a project’s story without checking the evidence. This scheduler
 gives Claude Code a read-only copy of a published Git revision and a review method.
 The author’s checkout, other home directories and unpublished notes stay outside the
@@ -7,7 +11,7 @@ reviewer’s filesystem. Fresh sessions reduce anchoring. They cannot guarantee 
 
 The host follows published review rounds and writes reports. A successful process alone
 doesn’t count as delivery. Scheduler checks the result envelope, session identity and
-nonblank answer before creating a new file. That proves delivery. Checking the review’s
+nonblank answer before creating a new file. That is what counts as delivery. Checking the review’s
 conclusions still takes evidence. [hekswerk-assured](https://github.com/libardo667/hekswerk-assured)
 adds a separate measurement step to interactive coding sessions.
 
